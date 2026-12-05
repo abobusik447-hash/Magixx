@@ -1,0 +1,1087 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+local function getGuiParent()
+    local ok, result = pcall(function() return CoreGui end)
+    return (ok and result) or LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local GUI_NAME = "magixx_hub_mm2"
+local AIM_BIND_NAME = "magixx_hub_Aimbot"
+pcall(function() RunService:UnbindFromRenderStep(AIM_BIND_NAME) end)
+
+local parentGui = getGuiParent()
+if parentGui:FindFirstChild(GUI_NAME) then
+    parentGui[GUI_NAME]:Destroy()
+end
+
+local OrigLighting = {
+    Brightness = Lighting.Brightness,
+    ClockTime = Lighting.ClockTime,
+    FogEnd = Lighting.FogEnd,
+    GlobalShadows = Lighting.GlobalShadows,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient
+}
+
+local State = {
+    MenuOpen = true,
+    -- Combat
+    AimEnabled = false,
+    AimHoldRMB = false,
+    WallCheck = true,
+    AimTargetMode = "Murderer",
+    AimSmooth = 0.45,
+    ShowFov = true,
+    FovRadius = 130,
+    -- Silent Aim
+    SilentAim = false,
+    ShowSilentFov = true,
+    SilentFovRadius = 170,
+    -- Кнопка стрельбы и подбор
+    ShootButtonEnabled = false,
+    AutoGrabGun = false,
+    -- Visuals
+    EspEnabled = false,
+    NameEsp = true,
+    ShowInnocents = true,
+    GunEsp = false,
+    CoinEsp = false,
+    -- World
+    Fullbright = false,
+    NoFog = false,
+    SkyPreset = "Default",
+    TimePreset = 14,
+    -- Farm
+    CoinFarm = false,
+    FarmSpeed = 24,
+    -- Movement
+    WalkSpeed = 16,
+    JumpPower = 50,
+    InfJump = false,
+    Noclip = false,
+    Fly = false,
+    FlySpeed = 45,
+    -- Misc
+    AntiAfk = true
+}
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = GUI_NAME
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = parentGui
+
+local EspFolder = Instance.new("Folder")
+EspFolder.Name = "ESP_Highlights"
+EspFolder.Parent = ScreenGui
+
+local TagFolder = Instance.new("Folder")
+TagFolder.Name = "ESP_Tags"
+TagFolder.Parent = ScreenGui
+
+-- Круг Aimbot FOV (фиолетовый/зелёный)
+local FovCircle = Instance.new("Frame")
+FovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+FovCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+FovCircle.Size = UDim2.new(0, State.FovRadius * 2, 0, State.FovRadius * 2)
+FovCircle.BackgroundTransparency = 1
+FovCircle.Visible = false
+FovCircle.Parent = ScreenGui
+
+local FovCorner = Instance.new("UICorner")
+FovCorner.CornerRadius = UDim.new(1, 0)
+FovCorner.Parent = FovCircle
+
+local FovStroke = Instance.new("UIStroke")
+FovStroke.Color = Color3.fromRGB(165, 115, 255)
+FovStroke.Thickness = 1.6
+FovStroke.Transparency = 0.2
+FovStroke.Parent = FovCircle
+
+-- Круг Silent Aim FOV (голубой)
+local SilentFovCircle = Instance.new("Frame")
+SilentFovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+SilentFovCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+SilentFovCircle.Size = UDim2.new(0, State.SilentFovRadius * 2, 0, State.SilentFovRadius * 2)
+SilentFovCircle.BackgroundTransparency = 1
+SilentFovCircle.Visible = false
+SilentFovCircle.Parent = ScreenGui
+
+local SilentFovCorner = Instance.new("UICorner")
+SilentFovCorner.CornerRadius = UDim.new(1, 0)
+SilentFovCorner.Parent = SilentFovCircle
+
+local SilentFovStroke = Instance.new("UIStroke")
+SilentFovStroke.Color = Color3.fromRGB(70, 200, 255)
+SilentFovStroke.Thickness = 1.6
+SilentFovStroke.Transparency = 0.2
+SilentFovStroke.Parent = SilentFovCircle
+
+-- Неподвижная кнопка в самом верху по центру ("magixx hub")
+local TopToggleBtn = Instance.new("TextButton")
+TopToggleBtn.Name = "TopTogglePill"
+TopToggleBtn.AnchorPoint = Vector2.new(0.5, 0)
+TopToggleBtn.Position = UDim2.new(0.5, 0, 0, 48)
+TopToggleBtn.Size = UDim2.new(0, 148, 0, 34)
+TopToggleBtn.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+TopToggleBtn.BorderSizePixel = 0
+TopToggleBtn.AutoButtonColor = true
+TopToggleBtn.Text = "✦  magixx hub"
+TopToggleBtn.TextColor3 = Color3.fromRGB(240, 240, 248)
+TopToggleBtn.TextSize = 13
+TopToggleBtn.Font = Enum.Font.GothamBold
+TopToggleBtn.Parent = ScreenGui
+
+local TopPillCorner = Instance.new("UICorner")
+TopPillCorner.CornerRadius = UDim.new(1, 0)
+TopPillCorner.Parent = TopToggleBtn
+
+local TopPillStroke = Instance.new("UIStroke")
+TopPillStroke.Color = Color3.fromRGB(70, 70, 95)
+TopPillStroke.Thickness = 1.2
+TopPillStroke.Parent = TopToggleBtn
+
+-- Кнопка быстрой стрельбы по убийце (появляется при включении функции)
+local ShootBtn = Instance.new("TextButton")
+ShootBtn.Name = "QuickShootBtn"
+ShootBtn.AnchorPoint = Vector2.new(1, 1)
+ShootBtn.Position = UDim2.new(1, -28, 1, -110)
+ShootBtn.Size = UDim2.new(0, 82, 0, 82)
+ShootBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 70)
+ShootBtn.BorderSizePixel = 0
+ShootBtn.Text = "SHOOT"
+ShootBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ShootBtn.TextSize = 15
+ShootBtn.Font = Enum.Font.GothamBold
+ShootBtn.Visible = false
+ShootBtn.Parent = ScreenGui
+
+local ShootCorner = Instance.new("UICorner")
+ShootCorner.CornerRadius = UDim.new(1, 0)
+ShootCorner.Parent = ShootBtn
+
+local ShootStroke = Instance.new("UIStroke")
+ShootStroke.Color = Color3.fromRGB(255, 160, 175)
+ShootStroke.Thickness = 2.5
+ShootStroke.Parent = ShootBtn
+
+-- Главное меню
+local MainFrame = Instance.new("Frame")
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.Size = UDim2.new(0, 465, 0, 345)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 20)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 21)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = State.MenuOpen
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 14)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(60, 60, 85)
+MainStroke.Thickness = 1.5
+MainStroke.Parent = MainFrame
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
+Header.BorderSizePixel = 0
+Header.Parent = MainFrame
+
+local HeaderCorner = Instance.new("UICorner")
+HeaderCorner.CornerRadius = UDim.new(0, 14)
+HeaderCorner.Parent = Header
+
+local HeaderFix = Instance.new("Frame")
+HeaderFix.Size = UDim2.new(1, 0, 0, 12)
+HeaderFix.Position = UDim2.new(0, 0, 1, -12)
+HeaderFix.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
+HeaderFix.BorderSizePixel = 0
+HeaderFix.Parent = Header
+
+local HeaderGrad = Instance.new("UIGradient")
+HeaderGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(140, 90, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 165, 255))
+})
+HeaderGrad.Transparency = NumberSequence.new(0.75)
+HeaderGrad.Parent = Header
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -24, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "magixx hub  •  MM2"
+TitleLabel.TextColor3 = Color3.fromRGB(245, 245, 255)
+TitleLabel.TextSize = 15
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = Header
+
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 118, 1, -54)
+Sidebar.Position = UDim2.new(0, 10, 0, 48)
+Sidebar.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = MainFrame
+
+local SideCorner = Instance.new("UICorner")
+SideCorner.CornerRadius = UDim.new(0, 10)
+SideCorner.Parent = Sidebar
+
+local SideLayout = Instance.new("UIListLayout")
+SideLayout.Padding = UDim.new(0, 6)
+SideLayout.SortOrder = Enum.SortOrder.LayoutOrder
+SideLayout.Parent = Sidebar
+
+local SidePad = Instance.new("UIPadding")
+SidePad.PaddingTop = UDim.new(0, 8)
+SidePad.PaddingLeft = UDim.new(0, 8)
+SidePad.PaddingRight = UDim.new(0, 8)
+SidePad.Parent = Sidebar
+
+local PagesHolder = Instance.new("Frame")
+PagesHolder.Size = UDim2.new(1, -144, 1, -54)
+PagesHolder.Position = UDim2.new(0, 134, 0, 48)
+PagesHolder.BackgroundTransparency = 1
+PagesHolder.Parent = MainFrame
+
+local Tabs = {}
+
+local function createTab(name)
+    local tabBtn = Instance.new("TextButton")
+    tabBtn.Size = UDim2.new(1, 0, 0, 32)
+    tabBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    tabBtn.BorderSizePixel = 0
+    tabBtn.Text = name
+    tabBtn.TextColor3 = Color3.fromRGB(175, 175, 200)
+    tabBtn.TextSize = 13
+    tabBtn.Font = Enum.Font.GothamBold
+    tabBtn.Parent = Sidebar
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = tabBtn
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = Color3.fromRGB(130, 100, 255)
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Visible = false
+    page.Parent = PagesHolder
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 8)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = page
+
+    local function selectTab()
+        for _, t in pairs(Tabs) do
+            t.Page.Visible = false
+            t.Button.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+            t.Button.TextColor3 = Color3.fromRGB(175, 175, 200)
+        end
+        page.Visible = true
+        tabBtn.BackgroundColor3 = Color3.fromRGB(115, 80, 225)
+        tabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    end
+
+    tabBtn.MouseButton1Click:Connect(selectTab)
+    Tabs[name] = {Button = tabBtn, Page = page, Select = selectTab}
+    return page
+end
+
+local function addToggle(parentPage, text, defaultVal, callback)
+    local row = Instance.new("TextButton")
+    row.Size = UDim2.new(1, -4, 0, 36)
+    row.BackgroundColor3 = Color3.fromRGB(24, 24, 33)
+    row.BorderSizePixel = 0
+    row.AutoButtonColor = false
+    row.Text = ""
+    row.Parent = parentPage
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 9)
+    corner.Parent = row
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -62, 1, 0)
+    label.Position = UDim2.new(0, 12, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(235, 235, 245)
+    label.TextSize = 13
+    label.Font = Enum.Font.GothamMedium
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+
+    local pill = Instance.new("Frame")
+    pill.Size = UDim2.new(0, 42, 0, 20)
+    pill.Position = UDim2.new(1, -50, 0.5, -10)
+    pill.BackgroundColor3 = defaultVal and Color3.fromRGB(125, 90, 255) or Color3.fromRGB(55, 55, 72)
+    pill.BorderSizePixel = 0
+    pill.Parent = row
+
+    local pillCorner = Instance.new("UICorner")
+    pillCorner.CornerRadius = UDim.new(1, 0)
+    pillCorner.Parent = pill
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 14, 0, 14)
+    knob.Position = defaultVal and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.BorderSizePixel = 0
+    knob.Parent = pill
+
+    local knobCorner = Instance.new("UICorner")
+    knobCorner.CornerRadius = UDim.new(1, 0)
+    knobCorner.Parent = knob
+
+    local enabled = defaultVal
+    row.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        TweenService:Create(pill, TweenInfo.new(0.16), {
+            BackgroundColor3 = enabled and Color3.fromRGB(125, 90, 255) or Color3.fromRGB(55, 55, 72)
+        }):Play()
+        TweenService:Create(knob, TweenInfo.new(0.16), {
+            Position = enabled and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        }):Play()
+        callback(enabled)
+    end)
+end
+
+local function addCycler(parentPage, text, options, defaultIndex, callback)
+    local idx = defaultIndex or 1
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -4, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(24, 24, 33)
+    btn.BorderSizePixel = 0
+    btn.Text = text .. ": " .. tostring(options[idx].label)
+    btn.TextColor3 = Color3.fromRGB(220, 225, 255)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamMedium
+    btn.Parent = parentPage
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 9)
+    corner.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+        idx = (idx % #options) + 1
+        btn.Text = text .. ": " .. tostring(options[idx].label)
+        callback(options[idx].value)
+    end)
+end
+
+local function addActionButton(parentPage, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -4, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(55, 45, 95)
+    btn.BorderSizePixel = 0
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(240, 240, 255)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = parentPage
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 9)
+    corner.Parent = btn
+
+    btn.MouseButton1Click:Connect(callback)
+end
+
+-- Роли MM2
+local function getPlayerRole(player)
+    local char = player.Character
+    local backpack = player:FindFirstChild("Backpack")
+    local function hasTool(c, n) return c and c:FindFirstChild(n) ~= nil end
+    if hasTool(char, "Knife") or hasTool(backpack, "Knife") then
+        return "Murderer"
+    elseif hasTool(char, "Gun") or hasTool(backpack, "Gun") then
+        return "Sheriff"
+    end
+    return "Innocent"
+end
+
+local RoleColors = {
+    Murderer = Color3.fromRGB(255, 55, 65),
+    Sheriff = Color3.fromRGB(60, 145, 255),
+    Innocent = Color3.fromRGB(60, 220, 115)
+}
+
+-- Проверка видимости (через стены не наводится)
+local function isTargetVisible(targetPart, targetChar)
+    if not Camera then return false end
+    local origin = Camera.CFrame.Position
+    local direction = targetPart.Position - origin
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+    params.IgnoreWater = true
+
+    local result = Workspace:Raycast(origin, direction, params)
+    if not result then
+        return true
+    end
+    return result.Instance and result.Instance:IsDescendantOf(targetChar)
+end
+
+local function isTargetAllowed(player)
+    local myRole = getPlayerRole(LocalPlayer)
+    local targetRole = getPlayerRole(player)
+    if State.AimTargetMode == "Murderer" then
+        return targetRole == "Murderer"
+    elseif State.AimTargetMode == "Sheriff" then
+        return targetRole == "Sheriff"
+    elseif State.AimTargetMode == "All" then
+        return true
+    elseif State.AimTargetMode == "Smart" then
+        if myRole == "Murderer" then
+            return targetRole == "Sheriff" or targetRole == "Innocent"
+        else
+            return targetRole == "Murderer"
+        end
+    end
+    return false
+end
+
+local function getClosestTargetInFov(fovRadius, checkWalls)
+    if not Camera then return nil end
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local bestDist = fovRadius
+    local bestPart = nil
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and isTargetAllowed(player) then
+            local char = player.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local part = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
+            if hum and hum.Health > 0 and part then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                if onScreen and screenPos.Z > 0 then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                    if dist <= bestDist then
+                        if not checkWalls or isTargetVisible(part, char) then
+                            bestDist = dist
+                            bestPart = part
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestPart
+end
+
+local function shootMurderer()
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
+
+    local gun = char:FindFirstChild("Gun") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Gun"))
+    if not gun then return end
+    if gun.Parent ~= char then
+        hum:EquipTool(gun)
+        task.wait(0.08)
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and getPlayerRole(p) == "Murderer" and p.Character then
+            local targetPart = p.Character:FindFirstChild("HumanoidRootPart") or p.Character:FindFirstChild("Head")
+            if targetPart and Camera then
+                Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, targetPart.Position)
+                gun:Activate()
+                break
+            end
+        end
+    end
+end
+
+local function grabDroppedGun()
+    local gunDrop = Workspace:FindFirstChild("GunDrop", true)
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if gunDrop and gunDrop:IsA("BasePart") and hrp then
+        local oldCFrame = hrp.CFrame
+        hrp.CFrame = gunDrop.CFrame
+        task.wait(0.18)
+        if hrp and hrp.Parent then
+            hrp.CFrame = oldCFrame
+        end
+    end
+end
+
+-- Управление небом / облаками / миром
+local function applySkyPreset(preset)
+    local terrain = Workspace:FindFirstChildOfClass("Terrain")
+    local clouds = terrain and terrain:FindFirstChildOfClass("Clouds")
+    if not clouds and terrain and preset ~= "Default" then
+        clouds = Instance.new("Clouds")
+        clouds.Parent = terrain
+    end
+
+    if preset == "Default" then
+        Lighting.Ambient = OrigLighting.Ambient
+        Lighting.OutdoorAmbient = OrigLighting.OutdoorAmbient
+        if clouds then
+            clouds.Cover = 0.5
+            clouds.Density = 0.7
+            clouds.Color = Color3.fromRGB(255, 255, 255)
+        end
+    elseif preset == "Purple" then
+        Lighting.Ambient = Color3.fromRGB(145, 110, 210)
+        Lighting.OutdoorAmbient = Color3.fromRGB(125, 95, 195)
+        if clouds then
+            clouds.Cover = 0.75
+            clouds.Density = 0.85
+            clouds.Color = Color3.fromRGB(190, 145, 255)
+        end
+    elseif preset == "Sunset" then
+        Lighting.Ambient = Color3.fromRGB(220, 145, 115)
+        Lighting.OutdoorAmbient = Color3.fromRGB(210, 130, 100)
+        if clouds then
+            clouds.Cover = 0.65
+            clouds.Density = 0.8
+            clouds.Color = Color3.fromRGB(255, 175, 130)
+        end
+    elseif preset == "Clear" then
+        Lighting.Ambient = Color3.fromRGB(150, 175, 210)
+        Lighting.OutdoorAmbient = Color3.fromRGB(150, 175, 210)
+        if clouds then
+            clouds.Cover = 0
+            clouds.Density = 0
+        end
+    end
+end
+
+-- Обновление ESP
+local function updateESP()
+    local activeHL, activeTags = {}, {}
+    local myChar = LocalPlayer.Character
+    local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+    if State.EspEnabled then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local role = getPlayerRole(player)
+                if role ~= "Innocent" or State.ShowInnocents then
+                    activeHL[player.Name] = true
+                    local hl = EspFolder:FindFirstChild(player.Name)
+                    if not hl then
+                        hl = Instance.new("Highlight")
+                        hl.Name = player.Name
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.FillTransparency = 0.5
+                        hl.OutlineTransparency = 0
+                        hl.Parent = EspFolder
+                    end
+                    hl.Adornee = player.Character
+                    hl.FillColor = RoleColors[role]
+                    hl.OutlineColor = RoleColors[role]
+
+                    if State.NameEsp then
+                        local head = player.Character:FindFirstChild("Head")
+                        if head then
+                            activeTags[player.Name] = true
+                            local tag = TagFolder:FindFirstChild(player.Name)
+                            if not tag then
+                                tag = Instance.new("BillboardGui")
+                                tag.Name = player.Name
+                                tag.AlwaysOnTop = true
+                                tag.Size = UDim2.new(0, 140, 0, 28)
+                                tag.StudsOffset = Vector3.new(0, 2.6, 0)
+                                tag.Parent = TagFolder
+
+                                local lbl = Instance.new("TextLabel")
+                                lbl.Name = "Txt"
+                                lbl.Size = UDim2.new(1, 0, 1, 0)
+                                lbl.BackgroundTransparency = 1
+                                lbl.TextStrokeTransparency = 0.3
+                                lbl.TextSize = 13
+                                lbl.Font = Enum.Font.GothamBold
+                                lbl.Parent = tag
+                            end
+                            tag.Adornee = head
+                            local distStr = myHrp and string.format(" [%dm]", math.floor((head.Position - myHrp.Position).Magnitude)) or ""
+                            tag.Txt.Text = player.DisplayName .. distStr
+                            tag.Txt.TextColor3 = RoleColors[role]
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if State.GunEsp then
+        local gunDrop = Workspace:FindFirstChild("GunDrop", true)
+        if gunDrop then
+            activeHL["__GunDrop"] = true
+            local hl = EspFolder:FindFirstChild("__GunDrop")
+            if not hl then
+                hl = Instance.new("Highlight")
+                hl.Name = "__GunDrop"
+                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                hl.FillColor = Color3.fromRGB(255, 215, 50)
+                hl.OutlineColor = Color3.fromRGB(255, 245, 130)
+                hl.FillTransparency = 0.25
+                hl.OutlineTransparency = 0
+                hl.Parent = EspFolder
+            end
+            hl.Adornee = gunDrop
+        end
+    end
+
+    if State.CoinEsp then
+        local coinContainer = Workspace:FindFirstChild("CoinContainer", true)
+        if coinContainer then
+            local idx = 0
+            for _, coin in ipairs(coinContainer:GetChildren()) do
+                if coin.Name == "Coin_Server" and coin:IsA("BasePart") then
+                    idx = idx + 1
+                    local key = "__Coin_" .. idx
+                    activeHL[key] = true
+                    local hl = EspFolder:FindFirstChild(key)
+                    if not hl then
+                        hl = Instance.new("Highlight")
+                        hl.Name = key
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.FillColor = Color3.fromRGB(255, 195, 40)
+                        hl.OutlineColor = Color3.fromRGB(255, 235, 120)
+                        hl.FillTransparency = 0.35
+                        hl.OutlineTransparency = 0
+                        hl.Parent = EspFolder
+                    end
+                    hl.Adornee = coin
+                end
+            end
+        end
+    end
+
+    for _, item in ipairs(EspFolder:GetChildren()) do
+        if not activeHL[item.Name] then item:Destroy() end
+    end
+    for _, item in ipairs(TagFolder:GetChildren()) do
+        if not activeTags[item.Name] then item:Destroy() end
+    end
+end
+
+-- Вкладки меню
+local CombatTab = createTab("Combat")
+local VisualsTab = createTab("Visuals")
+local WorldTab = createTab("World")
+local FarmTab = createTab("Farm")
+local MoveTab = createTab("Movement")
+local MiscTab = createTab("Misc")
+Tabs["Combat"].Select()
+
+-- Combat
+addToggle(CombatTab, "Aimbot Включён", State.AimEnabled, function(v)
+    State.AimEnabled = v
+    FovCircle.Visible = v and State.ShowFov
+end)
+addToggle(CombatTab, "Не наводиться через стены", State.WallCheck, function(v) State.WallCheck = v end)
+addToggle(CombatTab, "Круг Aimbot FOV", State.ShowFov, function(v)
+    State.ShowFov = v
+    FovCircle.Visible = State.AimEnabled and v
+end)
+addToggle(CombatTab, "Silent Aim (Пули в мардера)", State.SilentAim, function(v)
+    State.SilentAim = v
+    SilentFovCircle.Visible = v and State.ShowSilentFov
+end)
+addToggle(CombatTab, "Круг Silent Aim FOV", State.ShowSilentFov, function(v)
+    State.ShowSilentFov = v
+    SilentFovCircle.Visible = State.SilentAim and v
+end)
+addCycler(CombatTab, "Радиус Silent FOV", {
+    {label = "120", value = 120},
+    {label = "170", value = 170},
+    {label = "260", value = 260}
+}, 2, function(v)
+    State.SilentFovRadius = v
+    SilentFovCircle.Size = UDim2.new(0, v * 2, 0, v * 2)
+end)
+addToggle(CombatTab, "Кнопка стрельбы (SHOOT)", State.ShootButtonEnabled, function(v)
+    State.ShootButtonEnabled = v
+    ShootBtn.Visible = v
+end)
+addToggle(CombatTab, "Aimbot только с ПКМ", State.AimHoldRMB, function(v) State.AimHoldRMB = v end)
+addCycler(CombatTab, "Цель", {
+    {label = "Murderer", value = "Murderer"},
+    {label = "Умная (по роли)", value = "Smart"},
+    {label = "Sheriff", value = "Sheriff"},
+    {label = "Все игроки", value = "All"}
+}, 1, function(v) State.AimTargetMode = v end)
+addCycler(CombatTab, "Плавность Aimbot", {
+    {label = "Мягко (0.2)", value = 0.2},
+    {label = "Средне (0.45)", value = 0.45},
+    {label = "Быстро (0.75)", value = 0.75},
+    {label = "Мгновенно (1.0)", value = 1.0}
+}, 2, function(v) State.AimSmooth = v end)
+addCycler(CombatTab, "Радиус Aimbot FOV", {
+    {label = "90", value = 90},
+    {label = "130", value = 130},
+    {label = "200", value = 200}
+}, 2, function(v)
+    State.FovRadius = v
+    FovCircle.Size = UDim2.new(0, v * 2, 0, v * 2)
+end)
+addToggle(CombatTab, "Авто-подбор пистолета", State.AutoGrabGun, function(v) State.AutoGrabGun = v end)
+
+-- Visuals
+addToggle(VisualsTab, "ESP Ролей", State.EspEnabled, function(v) State.EspEnabled = v; updateESP() end)
+addToggle(VisualsTab, "Ники и дистанция", State.NameEsp, function(v) State.NameEsp = v; updateESP() end)
+addToggle(VisualsTab, "Показывать мирных", State.ShowInnocents, function(v) State.ShowInnocents = v; updateESP() end)
+addToggle(VisualsTab, "ESP Пистолета", State.GunEsp, function(v) State.GunEsp = v; updateESP() end)
+addToggle(VisualsTab, "ESP Монет", State.CoinEsp, function(v) State.CoinEsp = v; updateESP() end)
+
+-- World (Облака, небо, удобство)
+addCycler(WorldTab, "Небо и облака", {
+    {label = "Стандарт", value = "Default"},
+    {label = "Фиолетовые", value = "Purple"},
+    {label = "Закат", value = "Sunset"},
+    {label = "Чистое небо", value = "Clear"}
+}, 1, function(v)
+    State.SkyPreset = v
+    applySkyPreset(v)
+end)
+addCycler(WorldTab, "Время суток", {
+    {label = "День (14:00)", value = 14},
+    {label = "Закат (18:30)", value = 18.5},
+    {label = "Ночь (00:00)", value = 0}
+}, 1, function(v)
+    State.TimePreset = v
+    Lighting.ClockTime = v
+end)
+addToggle(WorldTab, "Fullbright (Светло)", State.Fullbright, function(v)
+    State.Fullbright = v
+    Lighting.Brightness = v and 2 or OrigLighting.Brightness
+    Lighting.GlobalShadows = not v and OrigLighting.GlobalShadows or false
+end)
+addToggle(WorldTab, "Убрать туман (No Fog)", State.NoFog, function(v)
+    State.NoFog = v
+    Lighting.FogEnd = v and 100000 or OrigLighting.FogEnd
+end)
+addActionButton(WorldTab, "FPS Boost (Убрать лишнее)", function()
+    Lighting.GlobalShadows = false
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") then
+            obj.Enabled = false
+        end
+    end
+end)
+
+-- Farm
+addToggle(FarmTab, "Авто-фарм монет", State.CoinFarm, function(v) State.CoinFarm = v end)
+addCycler(FarmTab, "Скорость фарма", {
+    {label = "Безопасно (20)", value = 20},
+    {label = "Средне (26)", value = 26},
+    {label = "Быстро (35)", value = 35}
+}, 2, function(v) State.FarmSpeed = v end)
+addActionButton(FarmTab, "Подобрать выпавший пистолет", grabDroppedGun)
+
+-- Movement
+local flyBV, flyBG
+local function stopFly()
+    if flyBV then flyBV:Destroy(); flyBV = nil end
+    if flyBG then flyBG:Destroy(); flyBG = nil end
+end
+
+local function startFly()
+    stopFly()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    flyBV.Velocity = Vector3.zero
+    flyBV.Parent = hrp
+
+    flyBG = Instance.new("BodyGyro")
+    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    flyBG.P = 1e4
+    flyBG.CFrame = hrp.CFrame
+    flyBG.Parent = hrp
+end
+
+addToggle(MoveTab, "Полёт (Fly)", State.Fly, function(v)
+    State.Fly = v
+    if v then startFly() else stopFly() end
+end)
+addCycler(MoveTab, "Скорость полёта", {
+    {label = "35", value = 35},
+    {label = "45", value = 45},
+    {label = "70", value = 70}
+}, 2, function(v) State.FlySpeed = v end)
+addCycler(MoveTab, "Скорость (WalkSpeed)", {
+    {label = "16 (Норм)", value = 16},
+    {label = "24", value = 24},
+    {label = "32", value = 32},
+    {label = "45", value = 45}
+}, 1, function(v) State.WalkSpeed = v end)
+addCycler(MoveTab, "Прыжок (JumpPower)", {
+    {label = "50 (Норм)", value = 50},
+    {label = "75", value = 75},
+    {label = "105", value = 105}
+}, 1, function(v) State.JumpPower = v end)
+addToggle(MoveTab, "Бесконечный прыжок", State.InfJump, function(v) State.InfJump = v end)
+addToggle(MoveTab, "Noclip (Сквозь стены)", State.Noclip, function(v) State.Noclip = v end)
+
+-- Misc
+addToggle(MiscTab, "Anti-AFK", State.AntiAfk, function(v) State.AntiAfk = v end)
+addActionButton(MiscTab, "Перезайти на сервер (Rejoin)", function()
+    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+end)
+
+-- Верхняя кнопка закреплена и не двигается
+TopToggleBtn.MouseButton1Click:Connect(function()
+    State.MenuOpen = not State.MenuOpen
+    MainFrame.Visible = State.MenuOpen
+end)
+
+-- Кнопка стрельбы (нажатие стреляет, при удержании можно перетащить)
+local shootDragging, shootMoved = false, false
+local shootStart, shootPos
+ShootBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        shootDragging = true
+        shootMoved = false
+        shootStart = input.Position
+        shootPos = ShootBtn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                shootDragging = false
+                if not shootMoved then
+                    shootMurderer()
+                end
+            end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if shootDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - shootStart
+        if delta.Magnitude > 6 then shootMoved = true end
+        ShootBtn.Position = UDim2.new(shootPos.X.Scale, shootPos.X.Offset + delta.X, shootPos.Y.Scale, shootPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Перетаскивание только самого окна меню за шапку
+local menuDragging = false
+local menuStart, menuPos
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        menuDragging = true
+        menuStart = input.Position
+        menuPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then menuDragging = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if menuDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - menuStart
+        MainFrame.Position = UDim2.new(menuPos.X.Scale, menuPos.X.Offset + delta.X, menuPos.Y.Scale, menuPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Silent Aim hook (если поддерживается экзекьютором)
+pcall(function()
+    if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" and type(checkcaller) == "function" then
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            local method = getnamecallmethod()
+            local args = {...}
+            if not checkcaller() and State.SilentAim and (method == "FireServer" or method == "InvokeServer") then
+                local remoteName = tostring(self)
+                if remoteName == "CreateBeam" or remoteName == "ShootGun" then
+                    local targetPart = getClosestTargetInFov(State.SilentFovRadius, State.WallCheck)
+                    if targetPart then
+                        local replaced = false
+                        for i = #args, 1, -1 do
+                            if typeof(args[i]) == "Vector3" then
+                                args[i] = targetPart.Position
+                                replaced = true
+                                break
+                            end
+                        end
+                        if not replaced then
+                            for i = #args, 1, -1 do
+                                if typeof(args[i]) == "CFrame" then
+                                    args[i] = CFrame.new(targetPart.Position)
+                                    break
+                                end
+                            end
+                        end
+                        return oldNamecall(self, unpack(args))
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end
+end)
+
+-- Aimbot (1-е и 3-е лицо + проверка стен)
+RunService:BindToRenderStep(AIM_BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function()
+    Camera = Workspace.CurrentCamera
+    if not Camera then return end
+
+    if State.SilentAim then
+        local sTarget = getClosestTargetInFov(State.SilentFovRadius, State.WallCheck)
+        SilentFovStroke.Color = sTarget and Color3.fromRGB(70, 230, 130) or Color3.fromRGB(70, 200, 255)
+    end
+
+    if not State.AimEnabled then
+        FovStroke.Color = Color3.fromRGB(165, 115, 255)
+        return
+    end
+
+    local targetPart = getClosestTargetInFov(State.FovRadius, State.WallCheck)
+    FovStroke.Color = targetPart and Color3.fromRGB(70, 230, 130) or Color3.fromRGB(165, 115, 255)
+
+    if not targetPart then return end
+    if State.AimHoldRMB and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        return
+    end
+
+    local lookCFrame = CFrame.lookAt(Camera.CFrame.Position, targetPart.Position)
+    Camera.CFrame = Camera.CFrame:Lerp(lookCFrame, State.AimSmooth)
+end)
+
+-- Цикл движения
+local steppedConn = RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        if hum.WalkSpeed ~= State.WalkSpeed then hum.WalkSpeed = State.WalkSpeed end
+        if hum.UseJumpPower then hum.JumpPower = State.JumpPower end
+    end
+
+    if State.Noclip then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end
+
+    if State.Fly and flyBV and flyBG and Camera then
+        local moveDir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir -= Vector3.new(0, 1, 0) end
+
+        flyBV.Velocity = moveDir.Magnitude > 0 and (moveDir.Unit * State.FlySpeed) or Vector3.zero
+        flyBG.CFrame = Camera.CFrame
+    end
+end)
+
+local jumpConn = UserInputService.JumpRequest:Connect(function()
+    if State.InfJump and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+local idledConn = LocalPlayer.Idled:Connect(function()
+    if State.AntiAfk then
+        pcall(function()
+            local vu = game:GetService("VirtualUser")
+            vu:CaptureController()
+            vu:ClickButton2(Vector2.new())
+        end)
+    end
+end)
+
+-- Автофарм монет и автоподбор пистолета
+task.spawn(function()
+    while ScreenGui.Parent do
+        if State.AutoGrabGun then
+            local gunDrop = Workspace:FindFirstChild("GunDrop", true)
+            if gunDrop and getPlayerRole(LocalPlayer) == "Innocent" then
+                grabDroppedGun()
+            end
+        end
+
+        if State.CoinFarm then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local container = Workspace:FindFirstChild("CoinContainer", true)
+
+            if hrp and hum and hum.Health > 0 and container then
+                local nearestCoin, minDist = nil, math.huge
+                for _, coin in ipairs(container:GetChildren()) do
+                    if coin.Name == "Coin_Server" and coin:IsA("BasePart") then
+                        local d = (coin.Position - hrp.Position).Magnitude
+                        if d < minDist then
+                            minDist = d
+                            nearestCoin = coin
+                        end
+                    end
+                end
+
+                if nearestCoin then
+                    local tweenTime = math.max(0.15, minDist / State.FarmSpeed)
+                    local tween = TweenService:Create(hrp, TweenInfo.new(tweenTime, Enum.EasingStyle.Linear), {
+                        CFrame = nearestCoin.CFrame
+                    })
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        end
+        task.wait(0.25)
+    end
+end)
+
+-- Обновление ESP
+task.spawn(function()
+    while ScreenGui.Parent do
+        if State.EspEnabled or State.GunEsp or State.CoinEsp then
+            updateESP()
+        end
+        task.wait(0.4)
+    end
+end)
+
+local playerRemovingConn = Players.PlayerRemoving:Connect(function(player)
+    local hl = EspFolder:FindFirstChild(player.Name)
+    if hl then hl:Destroy() end
+    local tag = TagFolder:FindFirstChild(player.Name)
+    if tag then tag:Destroy() end
+end)
+
+ScreenGui.Destroying:Connect(function()
+    stopFly()
+    pcall(function() RunService:UnbindFromRenderStep(AIM_BIND_NAME) end)
+    if steppedConn then steppedConn:Disconnect() end
+    if jumpConn then jumpConn:Disconnect() end
+    if idledConn then idledConn:Disconnect() end
+    if playerRemovingConn then playerRemovingConn:Disconnect() end
+end)
